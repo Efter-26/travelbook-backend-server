@@ -1,0 +1,31 @@
+{
+  "name": "Paris",
+  "description": "Paris, the City of Light, is one of the world's most visited destinations. Known for its romantic atmosphere, iconic landmarks, rich history, art museums, and exquisite cuisine, Paris offers travelers an unforgettable cultural experience.",
+  "images": [
+    "https://t3.ftcdn.net/jpg/00/44/31/30/360_F_44313077_sGmwyXISpFVsCmpKvnwExPq6FF3qsHda.jpg"
+  ],
+  "thumbnail": "https://plus.unsplash.com/premium_photo-1661919210043-fd847a58522d?q=80&w=2071&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+  "country": "France",
+  "city": "Paris",
+  "coordinates": {
+    "lat": 48.8566,
+    "lng": 2.3522
+  },
+  "climate": "Temperate Oceanic",
+  "bestTimeToVisit": "April to June, September to November",
+  "currency": "EUR",
+  "language": "French (widely spoken English in tourist areas)",
+  "timezone": "UTC+1",
+  "attractions": [
+    "Eiffel Tower",
+    "Louvre Museum",
+    "Notre-Dame Cathedral",
+    "Arc de Triomphe",
+    "Champs-Élysées"
+  ],
+  "tags": ["romantic", "culture", "art", "food", "history"],
+  "isActive": true,
+  "seoTitle": "Paris Tours - Explore the City of Light",
+  "seoDescription": "Discover Paris with our 7-day guided tour. Visit the Eiffel Tower, Louvre Museum, Notre-Dame Cathedral, and experience the magic of the City of Light.",
+  "seoKeywords": ["paris", "france", "eiffel tower", "louvre", "travel", "tourism"]
+}
