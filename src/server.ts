@@ -6,7 +6,7 @@ import { connectDB } from "./config/db.js";
 
 const server = http.createServer(app);
 export const io = new SocketIOServer(server, {
-  cors: { origin: env.CLIENT_ORIGIN, credentials: true }
+  cors: { origin: ['http://localhost:3000', 'https://travel-book-site.vercel.app'] }
 });
 
 io.on("connection", (socket) => {
