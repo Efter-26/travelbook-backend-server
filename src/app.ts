@@ -26,7 +26,7 @@ import { notFound, errorHandler } from "./middleware/errorHandler.js";
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: ['http://localhost:3000', 'https://travel-book-site.vercel.app'] }));
+app.use(cors({ origin: env.CLIENT_ORIGIN }));
 app.use(express.json());
 app.use(cookieParser());
 app.use(morgan("dev"));
