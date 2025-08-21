@@ -26,7 +26,7 @@ info:
 servers:
   - url: http://localhost:4000
     description: Development server
-  - url: https://api.travelbooking.com
+  - url: https://travelbook-backend-server.onrender.com
     description: Production server
 
 tags:
