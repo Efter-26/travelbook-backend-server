@@ -1,0 +1,4055 @@
+openapi: 3.0.3
+info:
+  title: Travel Booking Platform API
+  version: 1.0.0
+  description: |
+    Comprehensive Travel Booking Platform Backend API (Express + TypeScript + MongoDB).
+    
+    ## Features
+    - **Authentication & Authorization**: JWT-based auth with role-based access control
+    - **User Management**: Customer, Partner, Admin, and Super Admin roles
+    - **Destinations**: Travel destinations with detailed information
+    - **Hotels**: Hotel listings with room types and availability
+    - **Flights**: Flight search and booking with multiple classes
+    - **Bookings**: Complete booking management system
+    - **Blog**: Content management with comments and likes
+    - **Analytics**: Dashboard analytics and reporting
+    - **Availability**: Partner availability and inventory management
+    - **Real-time Updates**: Socket.io integration for live updates
+    
+    ## Role Permissions
+    - **SUPER_ADMIN**: Full system access, manage all users and content
+    - **ADMIN**: Manage destinations, bookings, blog content, and users
+    - **PARTNER**: Manage own listings and bookings
+    - **CUSTOMER**: Search, book, and manage personal bookings
+
+servers:
+  - url: http://localhost:4000
+    description: Development server
+  - url: https://api.travelbooking.com
+    description: Production server
+
+tags:
+  - name: Auth
+    description: Authentication and authorization endpoints
+  - name: Users
+    description: User management and profile operations
+  - name: Destinations
+    description: Travel destinations management
+  - name: Hotels
+    description: Hotel listings and management
+  - name: Flights
+    description: Flight search and management
+  - name: Bookings
+    description: Booking management and operations
+  - name: Blog
+    description: Blog content management
+  - name: Analytics
+    description: Dashboard analytics and reporting
+  - name: Availability
+    description: Partner availability and inventory management
+  - name: Itineraries
+    description: Itinerary builder and management
+  - name: Packages
+    description: Travel packages management
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from login endpoint
+
+  schemas:
+    Role:
+      type: string
+      enum: [SUPER_ADMIN, ADMIN, PARTNER, CUSTOMER]
+      description: |
+        ### Role Permissions
+        #### SUPER_ADMIN:
+        - Full system access (all modules, all data)
+        - Manage Admin accounts
+        - Manage Travel Partners
+        - Approve/reject content and listings
+        - Access all analytics (financial, booking, user data)
+        - Manage platform-wide settings (API keys, promotions, pricing rules)
+        - Delete any data permanently, view audit logs, override/rollback bookings
+        - Suspend or delete any user account (including Admins)
+
+        #### ADMIN:
+        - Manage destinations, packages, bookings, blog content, and users
+        - Approve/reject partner listings within allowed scope
+        - Access limited analytics; cannot manage other Admins or global settings
+
+        #### PARTNER:
+        - Manage own listings and availability, bookings for own listings
+        - Receive real-time updates (Socket.io)
+        - No access to other partners' data
+
+        #### CUSTOMER:
+        - Search & book, manage own bookings/wishlists/itineraries, loyalty points
+
+    User:
+      type: object
+      properties:
+        id: 
+          type: string
+          description: Unique user identifier
+        name: 
+          type: string
+          description: Full name of the user
+        email: 
+          type: string
+          format: email
+          description: User's email address
+        role: 
+          $ref: '#/components/schemas/Role'
+        phone: 
+          type: string
+          description: User's phone number
+        avatar: 
+          type: string
+          description: User's profile picture URL
+        isEmailVerified: 
+          type: boolean
+          description: Email verification status
+        isActive: 
+          type: boolean
+          description: Account active status
+        loyaltyPoints: 
+          type: integer
+          description: User's loyalty points
+        createdAt: 
+          type: string
+          format: date-time
+        updatedAt: 
+          type: string
+          format: date-time
+
+    AuthLoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: 
+          type: string
+          format: email
+        password: 
+          type: string
+          format: password
+
+    AuthRegisterRequest:
+      type: object
+      required: [name, email, password, role]
+      properties:
+        name: 
+          type: string
+        email: 
+          type: string
+          format: email
+        password: 
+          type: string
+          format: password
+        role: 
+          $ref: '#/components/schemas/Role'
+
+    AuthTokensResponse:
+      type: object
+      properties:
+        accessToken: 
+          type: string
+          description: JWT access token for API authentication
+        refreshToken: 
+          type: string
+          description: JWT refresh token for getting new access tokens
+        refreshTokenId: 
+          type: string
+          description: Unique identifier for the refresh token
+        role: 
+          $ref: '#/components/schemas/Role'
+          description: User's role for frontend authorization
+        expiresIn: 
+          type: integer
+
+    Destination:
+      type: object
+      properties:
+        id: 
+          type: string
+        name: 
+          type: string
+        description: 
+          type: string
+        country: 
+          type: string
+        city: 
+          type: string
+        coordinates: 
+          type: object
+          properties:
+            latitude: 
+              type: number
+            longitude: 
+              type: number
+        images: 
+          type: array
+          items: 
+            type: string
+        thumbnail: 
+          type: string
+        climate: 
+          type: string
+        bestTimeToVisit: 
+          type: string
+        currency: 
+          type: string
+        localLanguage: 
+          type: string
+        timezone: 
+          type: string
+        attractions: 
+          type: array
+          items: 
+            type: object
+            properties:
+              name: 
+                type: string
+                description: Name of the attraction
+              description: 
+                type: string
+                description: Description of the attraction
+              images: 
+                type: array
+                items: 
+                  type: string
+                description: Array of image URLs for the attraction
+        tags: 
+          type: array
+          items: 
+            type: string
+          description: Array of tags for categorizing the destination
+        isActive: 
+          type: boolean
+        seoTitle: 
+          type: string
+          description: SEO title for the destination
+        seoDescription: 
+          type: string
+          description: SEO description for the destination
+        seoKeywords: 
+          type: array
+          items: 
+            type: string
+          description: Array of SEO keywords for the destination
+        createdAt: 
+          type: string
+          format: date-time
+        updatedAt: 
+          type: string
+          format: date-time
+
+    Hotel:
+      type: object
+      properties:
+        id: 
+          type: string
+        name: 
+          type: string
+        description: 
+          type: string
+        destination: 
+          $ref: '#/components/schemas/Destination'
+        address: 
+          type: object
+          properties:
+            street: 
+              type: string
+            city: 
+              type: string
+            state: 
+              type: string
+            country: 
+              type: string
+            zipCode: 
+              type: string
+        coordinates: 
+          type: object
+          properties:
+            latitude: 
+              type: number
+            longitude: 
+              type: number
+        images: 
+          type: array
+          items: 
+            type: string
+        thumbnail: 
+          type: string
+        rating: 
+          type: number
+        amenities: 
+          type: array
+          items: 
+            type: string
+        roomTypes: 
+          type: array
+          items: 
+            type: object
+            properties:
+              name: 
+                type: string
+              description: 
+                type: string
+              price: 
+                type: number
+              capacity: 
+                type: number
+              available: 
+                type: number
+        contactInfo: 
+          type: object
+          properties:
+            phone: 
+              type: string
+            email: 
+              type: string
+            website: 
+              type: string
+        partner: 
+          $ref: '#/components/schemas/User'
+        isActive: 
+          type: boolean
+        createdAt: 
+          type: string
+          format: date-time
+        updatedAt: 
+          type: string
+          format: date-time
+
+    Flight:
+      type: object
+      properties:
+        id: 
+          type: string
+        flightNumber: 
+          type: string
+        airline: 
+          type: string
+        departure: 
+          type: object
+          properties:
+            airport: 
+              type: string
+            city: 
+              type: string
+            time: 
+              type: string
+              format: date-time
+            terminal: 
+              type: string
+              description: Optional terminal information
+        arrival: 
+          type: object
+          properties:
+            airport: 
+              type: string
+            city: 
+              type: string
+            time: 
+              type: string
+              format: date-time
+            terminal: 
+              type: string
+              description: Optional terminal information
+        duration: 
+          type: number
+        stops: 
+          type: integer
+        price: 
+          type: object
+          properties:
+            economy: 
+              type: number
+            business: 
+              type: number
+            first: 
+              type: number
+            currency: 
+              type: string
+              default: USD
+              description: Currency for all price fields
+        availableSeats: 
+          type: object
+          properties:
+            economy: 
+              type: number
+            business: 
+              type: number
+            first: 
+              type: number
+        aircraft: 
+          type: string
+          description: Aircraft type/model
+        partner: 
+          $ref: '#/components/schemas/User'
+        isActive: 
+          type: boolean
+        stops: 
+          type: integer
+          default: 0
+          description: Number of stops (0 for direct flights)
+        baggageAllowance: 
+          type: object
+          properties:
+            checked: 
+              type: string
+              default: 20kg
+              description: Checked baggage allowance
+            carryOn: 
+              type: string
+              default: 7kg
+              description: Carry-on baggage allowance
+        amenities: 
+          type: array
+          items: 
+            type: string
+          description: Available amenities on the flight
+        createdAt: 
+          type: string
+          format: date-time
+        updatedAt: 
+          type: string
+          format: date-time
+
+    Booking:
+      type: object
+      properties:
+        id: 
+          type: string
+        bookingNumber: 
+          type: string
+        customer: 
+          $ref: '#/components/schemas/User'
+        type: 
+          type: string
+          enum: [HOTEL, FLIGHT, PACKAGE, TOUR]
+        status: 
+          type: string
+          enum: [PENDING, CONFIRMED, CANCELLED, COMPLETED, REFUNDED]
+        paymentStatus: 
+          type: string
+          enum: [PENDING, PAID, FAILED, REFUNDED]
+        hotel: 
+          type: object
+          properties:
+            hotelId: 
+              type: string
+            roomType: 
+              type: string
+            checkIn: 
+              type: string
+              format: date
+            checkOut: 
+              type: string
+              format: date
+            guests: 
+              type: number
+        flight: 
+          type: object
+          properties:
+            flightId: 
+              type: string
+            passengers: 
+              type: array
+              items: 
+                type: object
+                properties:
+                  name: 
+                    type: string
+                  passport: 
+                    type: string
+                  seatClass: 
+                    type: string
+                    enum: [ECONOMY, BUSINESS, FIRST]
+        totalAmount: 
+          type: number
+        currency: 
+          type: string
+        discountAmount: 
+          type: number
+        discountCode: 
+          type: string
+        loyaltyPointsUsed: 
+          type: number
+        loyaltyPointsEarned: 
+          type: number
+        paymentMethod: 
+          type: string
+        contactInfo: 
+          type: object
+          properties:
+            name: 
+              type: string
+            email: 
+              type: string
+            phone: 
+              type: string
+        partner: 
+          $ref: '#/components/schemas/User'
+        createdAt: 
+          type: string
+          format: date-time
+        updatedAt: 
+          type: string
+          format: date-time
+
+    Blog:
+      type: object
+      properties:
+        id: 
+          type: string
+        title: 
+          type: string
+        slug: 
+          type: string
+        content: 
+          type: string
+        excerpt: 
+          type: string
+        featuredImage: 
+          type: string
+        category: 
+          type: string
+        tags: 
+          type: array
+          items: 
+            type: string
+        author: 
+          $ref: '#/components/schemas/User'
+        status: 
+          type: string
+          enum: [DRAFT, PUBLISHED]
+        isFeatured: 
+          type: boolean
+        views: 
+          type: number
+        likes: 
+          type: number
+        allowComments: 
+          type: boolean
+        comments: 
+          type: array
+          items: 
+            type: object
+            properties:
+              user: 
+                type: string
+              content: 
+                type: string
+              createdAt: 
+                type: string
+                  format: date-time
+        publishedAt: 
+          type: string
+          format: date-time
+        createdAt: 
+          type: string
+          format: date-time
+        updatedAt: 
+          type: string
+          format: date-time
+
+    Activity:
+      type: object
+      properties:
+        type: 
+          type: string
+          enum: [activity, transport, accommodation]
+          description: Type of activity
+        title: 
+          type: string
+          description: Activity title
+        description: 
+          type: string
+          description: Activity description
+        startTime: 
+          type: string
+          description: Start time of the activity (HH:MM format)
+        endTime: 
+          type: string
+          description: End time of the activity (HH:MM format)
+        location: 
+          type: string
+          description: Location of the activity
+        cost: 
+          type: number
+          default: 0
+          description: Cost of the activity
+        bookingReference: 
+          type: string
+          default: ''
+          description: Optional booking reference
+        notes: 
+          type: string
+          default: ''
+          description: Additional notes
+        order: 
+          type: integer
+          default: 0
+          description: Order for drag & drop
+
+    Day:
+      type: object
+      properties:
+        dayNumber: 
+          type: integer
+          description: Day number
+        title: 
+          type: string
+          description: Day title
+        date: 
+          type: string
+          description: Date for this day
+        activities: 
+          type: array
+          items: 
+            $ref: '#/components/schemas/Activity'
+          description: Activities for this day
+
+    Itinerary:
+      type: object
+      properties:
+        id: 
+          type: string
+          description: Unique itinerary identifier
+        title: 
+          type: string
+          description: Itinerary title
+        description: 
+          type: string
+          description: Itinerary description
+        destinationId: 
+          type: string
+          description: Destination ObjectId
+        startDate: 
+          type: string
+          description: Start date of the itinerary
+        endDate: 
+          type: string
+          description: End date of the itinerary
+        isPublic: 
+          type: boolean
+          default: false
+          description: Whether itinerary is publicly visible
+        days: 
+          type: array
+          items: 
+            $ref: '#/components/schemas/Day'
+          description: Daily activities
+        createdBy: 
+          type: string
+          description: User ObjectId - Creator of the itinerary
+        shareId: 
+          type: string
+          description: Share ID for public access
+        qrCode: 
+          type: string
+          description: QR code URL for sharing
+        pdfUrl: 
+          type: string
+          description: PDF export URL
+        createdAt: 
+          type: string
+          format: date-time
+        updatedAt: 
+          type: string
+          format: date-time
+
+      Flight:
+       type: object
+       properties:
+         id: 
+           type: string
+         flightNumber: 
+           type: string
+         airline: 
+           type: string
+         departure: 
+           type: object
+           properties:
+             airport: 
+               type: string
+             city: 
+               type: string
+             time: 
+               type: string
+               format: date-time
+         arrival: 
+           type: object
+           properties:
+             airport: 
+               type: string
+             city: 
+               type: string
+             time: 
+               type: string
+               format: date-time
+
+      Hotel:
+       type: object
+       properties:
+         id: 
+           type: string
+         name: 
+           type: string
+         address: 
+           type: string
+         rating: 
+           type: number
+         roomType: 
+           type: string
+         nights: 
+           type: number
+         amenities: 
+           type: array
+           items: 
+             type: string
+         images: 
+           type: array
+           items: 
+             type: string
+
+      Activity:
+       type: object
+       properties:
+         day: 
+           type: number
+         title: 
+           type: string
+         description: 
+           type: string
+
+      TourGuide:
+       type: object
+       properties:
+         id: 
+           type: string
+         name: 
+           type: string
+         language: 
+           type: array
+           items: 
+             type: string
+         phone: 
+           type: string
+         email: 
+           type: string
+         rating: 
+           type: number
+
+      Loyalty:
+       type: object
+       properties:
+         pointsEarned: 
+           type: number
+         promoCodeApplicable: 
+           type: boolean
+         minPointsRequiredForPromo: 
+           type: number
+         availablePromoCodes: 
+           type: array
+           items: 
+             type: object
+             properties:
+               code: 
+                 type: string
+               discountPercentage: 
+                 type: number
+               description: 
+                 type: string
+
+      Availability:
+       type: object
+       properties:
+         startDate: 
+           type: string
+           format: date-time
+         endDate: 
+           type: string
+           format: date-time
+         slotsAvailable: 
+           type: number
+
+      Partner:
+       type: object
+       properties:
+         id: 
+           type: string
+         name: 
+           type: string
+         email: 
+           type: string
+         phone: 
+           type: string
+         address: 
+           type: string
+         role: 
+           type: string
+
+      Package:
+       type: object
+       properties:
+         id: 
+           type: string
+         title: 
+           type: string
+         description: 
+           type: string
+         destination: 
+           type: object
+           properties:
+             id: 
+               type: string
+             name: 
+               type: string
+             country: 
+               type: string
+             city: 
+               type: string
+             thumbnail: 
+               type: string
+         duration: 
+           type: object
+           properties:
+             days: 
+               type: number
+             nights: 
+               type: number
+         flights: 
+           type: array
+           items: 
+             $ref: '#/components/schemas/Flight'
+         hotels: 
+           type: array
+           items: 
+             $ref: '#/components/schemas/Hotel'
+         activities: 
+           type: array
+           items: 
+             $ref: '#/components/schemas/Activity'
+         tourGuide: 
+           $ref: '#/components/schemas/TourGuide'
+         price: 
+           type: object
+           properties:
+             perPerson: 
+               type: object
+               properties:
+                 economy: 
+                   type: number
+                 business: 
+                   type: number
+                 first: 
+                   type: number
+             currency: 
+               type: string
+         loyalty: 
+           $ref: '#/components/schemas/Loyalty'
+         availability: 
+           $ref: '#/components/schemas/Availability'
+         partner: 
+           $ref: '#/components/schemas/Partner'
+         isActive: 
+           type: boolean
+         createdAt: 
+           type: string
+           format: date-time
+         updatedAt: 
+           type: string
+           format: date-time
+
+paths:
+  /endpoints:
+    get:
+      tags: [General]
+      summary: Health check endpoint
+      responses:
+        '200':
+          description: API is running
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: 
+                    type: boolean
+
+  # Auth Endpoints
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRegisterRequest'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: 
+                    type: boolean
+                  message: 
+                    type: string
+                  data: 
+                    $ref: '#/components/schemas/User'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthLoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: 
+                    type: boolean
+                  data: 
+                    $ref: '#/components/schemas/AuthTokensResponse'
+
+  /auth/refresh-token:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: 
+                  type: string
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: 
+                    type: boolean
+                  message: 
+                    type: string
+
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Verify email (placeholder token flow)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, token]
+              properties:
+                email: 
+                  type: string
+                  format: email
+                token: 
+                  type: string
+      responses:
+        '200': 
+          description: Email verified
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request password reset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: 
+                  type: string
+                  format: email
+      responses:
+        '200': 
+          description: Reset email sent
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password (placeholder token flow)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, newPassword]
+              properties:
+                email: 
+                  type: string
+                  format: email
+                newPassword: 
+                  type: string
+                  format: password
+      responses:
+        '200': 
+          description: Password updated
+
+  # Users Endpoints
+  /users/profile:
+    get:
+      tags: [Users]
+      summary: Get my profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: 
+                    type: boolean
+                  data: 
+                    $ref: '#/components/schemas/User'
+    patch:
+      tags: [Users]
+      summary: Update my profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: 
+                  type: string
+                phone: 
+                  type: string
+      responses:
+        '200': 
+          description: Profile updated
+
+  /users:
+    get:
+      tags: [Users]
+      summary: List users (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Users list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: 
+                    type: boolean
+                  data:
+                    type: array
+                    items: 
+                      $ref: '#/components/schemas/User'
+
+  /users/{id}:
+    get:
+      tags: [Users]
+      summary: Get user by id (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: 
+            type: string
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: 
+                    type: boolean
+                  data: 
+                    $ref: '#/components/schemas/User'
+        '404': 
+          description: User not found
+    delete:
+      tags: [Users]
+      summary: Delete user (SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: 
+            type: string
+      responses:
+        '204': 
+          description: User deleted
+
+  /users/{id}/role:
+    patch:
+      tags: [Users]
+      summary: Update user role (SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: 
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: 
+                  $ref: '#/components/schemas/Role'
+      responses:
+        '200': 
+          description: Role updated
+
+  # Destinations Endpoints
+  /destinations:
+    get:
+      tags: [Destinations]
+      summary: Get all destinations
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: country
+          schema: { type: string }
+        - in: query
+          name: isActive
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: List of destinations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Destination' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+    post:
+      tags: [Destinations]
+      summary: Create new destination (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Destination' }
+      responses:
+        '201':
+          description: Destination created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Destination' }
+
+  /destinations/popular:
+    get:
+      tags: [Destinations]
+      summary: Get popular destinations
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Popular destinations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Destination' }
+
+  /destinations/search:
+    get:
+      tags: [Destinations]
+      summary: Search destinations
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Destination' }
+
+  /destinations/country/{country}:
+    get:
+      tags: [Destinations]
+      summary: Get destinations by country
+      parameters:
+        - in: path
+          name: country
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Destinations in country
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Destination' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /destinations/{id}:
+    get:
+      tags: [Destinations]
+      summary: Get destination by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Destination details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Destination' }
+        '404': { description: Destination not found }
+    put:
+      tags: [Destinations]
+      summary: Update destination (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Destination' }
+      responses:
+        '200':
+          description: Destination updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Destination' }
+    delete:
+      tags: [Destinations]
+      summary: Delete destination (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Destination deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+
+  # Hotels Endpoints
+  /hotels:
+    get:
+      tags: [Hotels]
+      summary: Get all hotels
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: destination
+          schema: { type: string }
+        - in: query
+          name: minPrice
+          schema: { type: number }
+        - in: query
+          name: maxPrice
+          schema: { type: number }
+        - in: query
+          name: rating
+          schema: { type: number }
+        - in: query
+          name: amenities
+          schema: { type: string }
+        - in: query
+          name: isActive
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: List of hotels
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Hotel' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+    post:
+      tags: [Hotels]
+      summary: Create new hotel (PARTNER, ADMIN, or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Hotel' }
+      responses:
+        '201':
+          description: Hotel created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hotel' }
+
+  /hotels/search:
+    get:
+      tags: [Hotels]
+      summary: Search hotels
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Hotel' }
+
+  /hotels/destination/{destinationId}:
+    get:
+      tags: [Hotels]
+      summary: Get hotels by destination
+      parameters:
+        - in: path
+          name: destinationId
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: minPrice
+          schema: { type: number }
+        - in: query
+          name: maxPrice
+          schema: { type: number }
+        - in: query
+          name: rating
+          schema: { type: number }
+      responses:
+        '200':
+          description: Hotels in destination
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Hotel' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /hotels/partner/my-hotels:
+    get:
+      tags: [Hotels]
+      summary: Get partner's hotels (PARTNER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Partner's hotels
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Hotel' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /hotels/{id}:
+    get:
+      tags: [Hotels]
+      summary: Get hotel by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Hotel details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Hotel' }
+        '404': { description: Hotel not found }
+    put:
+      tags: [Hotels]
+      summary: Update hotel (PARTNER, ADMIN, or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Hotel' }
+      responses:
+        '200':
+          description: Hotel updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hotel' }
+    delete:
+      tags: [Hotels]
+      summary: Delete hotel (PARTNER, ADMIN, or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Hotel deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+
+  # Flights Endpoints
+  /flights:
+    get:
+      tags: [Flights]
+      summary: Get all flights
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: from
+          schema: { type: string }
+        - in: query
+          name: to
+          schema: { type: string }
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+        - in: query
+          name: airline
+          schema: { type: string }
+        - in: query
+          name: minPrice
+          schema: { type: number }
+        - in: query
+          name: maxPrice
+          schema: { type: number }
+        - in: query
+          name: stops
+          schema: { type: integer }
+        - in: query
+          name: isActive
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: List of flights
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Flight' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+    post:
+      tags: [Flights]
+      summary: Create new flight (PARTNER, ADMIN, or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Flight' }
+      responses:
+        '201':
+          description: Flight created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Flight' }
+
+  /flights/search:
+    get:
+      tags: [Flights]
+      summary: Search flights
+      parameters:
+        - in: query
+          name: from
+          required: true
+          schema: { type: string }
+        - in: query
+          name: to
+          required: true
+          schema: { type: string }
+        - in: query
+          name: date
+          required: true
+          schema: { type: string, format: date }
+        - in: query
+          name: passengers
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: seatClass
+          schema: { type: string, enum: [ECONOMY, BUSINESS, FIRST], default: ECONOMY }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Flight' }
+
+  /flights/airlines:
+    get:
+      tags: [Flights]
+      summary: Get all airlines
+      responses:
+        '200':
+          description: List of airlines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { type: string }
+
+  /flights/partner/my-flights:
+    get:
+      tags: [Flights]
+      summary: Get partner's flights (PARTNER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Partner's flights
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Flight' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /flights/{id}:
+    get:
+      tags: [Flights]
+      summary: Get flight by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Flight details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Flight' }
+        '404': { description: Flight not found }
+    put:
+      tags: [Flights]
+      summary: Update flight (PARTNER, ADMIN, or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Flight' }
+      responses:
+        '200':
+          description: Flight updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Flight' }
+    delete:
+      tags: [Flights]
+      summary: Delete flight (PARTNER, ADMIN, or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Flight deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+
+  # Bookings Endpoints
+  /bookings:
+    get:
+      tags: [Bookings]
+      summary: Get all bookings (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: type
+          schema: { type: string }
+        - in: query
+          name: customer
+          schema: { type: string }
+        - in: query
+          name: partner
+          schema: { type: string }
+        - in: query
+          name: startDate
+          schema: { type: string, format: date }
+        - in: query
+          name: endDate
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: List of bookings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Booking' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+    post:
+      tags: [Bookings]
+      summary: Create new booking (Authenticated users)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Booking' }
+      responses:
+        '201':
+          description: Booking created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+
+  /bookings/my-bookings:
+    get:
+      tags: [Bookings]
+      summary: Get customer's bookings (Authenticated users)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: status
+          schema: { type: string }
+      responses:
+        '200':
+          description: Customer's bookings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Booking' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /bookings/partner/my-bookings:
+    get:
+      tags: [Bookings]
+      summary: Get partner's bookings (PARTNER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: status
+          schema: { type: string }
+      responses:
+        '200':
+          description: Partner's bookings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Booking' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /bookings/{id}:
+    get:
+      tags: [Bookings]
+      summary: Get booking by ID (Authenticated users)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Booking details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Booking' }
+        '404': { description: Booking not found }
+    put:
+      tags: [Bookings]
+      summary: Update booking status (Authenticated users)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string }
+                paymentStatus: { type: string }
+      responses:
+        '200':
+          description: Booking status updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+    post:
+      tags: [Bookings]
+      summary: Cancel booking (Authenticated users)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: Booking cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+
+  # Blog Content Management Endpoints
+  /blog:
+    get:
+      tags: [Blog]
+      summary: Get all blog posts
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: tags
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string, default: PUBLISHED }
+        - in: query
+          name: isFeatured
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: List of blog posts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Blog' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+    post:
+      tags: [Blog]
+      summary: Create new blog post (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Blog' }
+      responses:
+        '201':
+          description: Blog post created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Blog' }
+
+  /blog/featured:
+    get:
+      tags: [Blog]
+      summary: Get featured blog posts
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, default: 6 }
+      responses:
+        '200':
+          description: Featured blog posts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Blog' }
+
+  /blog/categories:
+    get:
+      tags: [Blog]
+      summary: Get blog categories
+      responses:
+        '200':
+          description: Blog categories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { type: string }
+
+  /blog/tags:
+    get:
+      tags: [Blog]
+      summary: Get blog tags
+      responses:
+        '200':
+          description: Blog tags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { type: string }
+
+  /blog/search:
+    get:
+      tags: [Blog]
+      summary: Search blog posts
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Blog' }
+
+  /blog/category/{category}:
+    get:
+      tags: [Blog]
+      summary: Get blog posts by category
+      parameters:
+        - in: path
+          name: category
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Blog posts by category
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Blog' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /blog/tag/{tag}:
+    get:
+      tags: [Blog]
+      summary: Get blog posts by tag
+      parameters:
+        - in: path
+          name: tag
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Blog posts by tag
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Blog' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /blog/{slug}:
+    get:
+      tags: [Blog]
+      summary: Get blog post by slug
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Blog post details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Blog' }
+        '404': { description: Blog post not found }
+
+  /blog/{id}:
+    put:
+      tags: [Blog]
+      summary: Update blog post (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Blog' }
+      responses:
+        '200':
+          description: Blog post updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Blog' }
+    delete:
+      tags: [Blog]
+      summary: Delete blog post (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Blog post deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+
+  /blog/{id}/comments:
+    post:
+      tags: [Blog]
+      summary: Add comment to blog post (Authenticated users)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content: { type: string }
+      responses:
+        '200':
+          description: Comment added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Blog' }
+
+  /blog/{id}/like:
+    post:
+      tags: [Blog]
+      summary: Like blog post (Authenticated users)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Blog post liked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      likes: { type: integer }
+
+  # Analytics & Reporting Endpoints
+  /analytics/admin/dashboard:
+    get:
+      tags: [Analytics]
+      summary: Get admin dashboard analytics (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: period
+          schema: { type: string, enum: [week, month, quarter, year], default: month }
+      responses:
+        '200':
+          description: Admin dashboard data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      overview:
+                        type: object
+                        properties:
+                          totalBookings: { type: integer }
+                          totalRevenue: { type: number }
+                          confirmedBookings: { type: integer }
+                          pendingBookings: { type: integer }
+                          totalUsers: { type: integer }
+                          newUsers: { type: integer }
+                      revenueByType:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id: { type: string }
+                            total: { type: number }
+                            count: { type: integer }
+                      popularDestinations:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id: { type: string }
+                            name: { type: string }
+                            bookings: { type: integer }
+                            revenue: { type: number }
+                      monthlyTrends:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id:
+                              type: object
+                              properties:
+                                year: { type: integer }
+                                month: { type: integer }
+                            bookings: { type: integer }
+                            revenue: { type: number }
+                      lowInventoryItems:
+                        type: object
+                        properties:
+                          hotels: { type: array, items: { $ref: '#/components/schemas/Hotel' } }
+                          flights: { type: array, items: { $ref: '#/components/schemas/Flight' } }
+                          packages: { type: array, items: { $ref: '#/components/schemas/Package' } }
+
+  /analytics/admin/revenue:
+    get:
+      tags: [Analytics]
+      summary: Get revenue analytics (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: period
+          schema: { type: string, enum: [week, month, quarter, year], default: month }
+        - in: query
+          name: type
+          schema: { type: string }
+        - in: query
+          name: partnerId
+          schema: { type: string }
+      responses:
+        '200':
+          description: Revenue analytics data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          type: object
+                          properties:
+                            year: { type: integer }
+                            month: { type: integer }
+                            day: { type: integer }
+                        revenue: { type: number }
+                        bookings: { type: integer }
+
+  /analytics/admin/bookings:
+    get:
+      tags: [Analytics]
+      summary: Get booking analytics (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: period
+          schema: { type: string, enum: [week, month, quarter, year], default: month }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: type
+          schema: { type: string }
+        - in: query
+          name: partnerId
+          schema: { type: string }
+      responses:
+        '200':
+          description: Booking analytics data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          type: object
+                          properties:
+                            year: { type: integer }
+                            month: { type: integer }
+                            day: { type: integer }
+                        bookings: { type: integer }
+                        revenue: { type: number }
+
+  /analytics/admin/inventory-warnings:
+    get:
+      tags: [Analytics]
+      summary: Get inventory warnings (ADMIN or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: type
+          schema: { type: string, enum: [hotels, flights, packages] }
+        - in: query
+          name: threshold
+          schema: { type: integer, default: 5 }
+      responses:
+        '200':
+          description: Inventory warnings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      hotels: { type: array, items: { $ref: '#/components/schemas/Hotel' } }
+                      flights: { type: array, items: { $ref: '#/components/schemas/Flight' } }
+                      packages: { type: array, items: { $ref: '#/components/schemas/Package' } }
+
+  /analytics/partner/dashboard:
+    get:
+      tags: [Analytics]
+      summary: Get partner dashboard analytics (PARTNER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: period
+          schema: { type: string, enum: [week, month, quarter, year], default: month }
+      responses:
+        '200':
+          description: Partner dashboard data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      overview:
+                        type: object
+                        properties:
+                          totalBookings: { type: integer }
+                          totalRevenue: { type: number }
+                          confirmedBookings: { type: integer }
+                          pendingBookings: { type: integer }
+                      revenueByType:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id: { type: string }
+                            total: { type: number }
+                            count: { type: integer }
+                      monthlyTrends:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id:
+                              type: object
+                              properties:
+                                year: { type: integer }
+                                month: { type: integer }
+                            bookings: { type: integer }
+                            revenue: { type: number }
+                      lowInventoryItems:
+                        type: object
+                        properties:
+                          hotels: { type: array, items: { $ref: '#/components/schemas/Hotel' } }
+                          flights: { type: array, items: { $ref: '#/components/schemas/Flight' } }
+                          packages: { type: array, items: { $ref: '#/components/schemas/Package' } }
+                      recentBookings:
+                        type: array
+                        items: { $ref: '#/components/schemas/Booking' }
+
+  /analytics/partner/revenue:
+    get:
+      tags: [Analytics]
+      summary: Get partner revenue analytics (PARTNER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: period
+          schema: { type: string, enum: [week, month, quarter, year], default: month }
+        - in: query
+          name: type
+          schema: { type: string }
+      responses:
+        '200':
+          description: Partner revenue analytics data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          type: object
+                          properties:
+                            year: { type: integer }
+                            month: { type: integer }
+                            day: { type: integer }
+                        revenue: { type: number }
+                        bookings: { type: integer }
+
+  /analytics/partner/bookings:
+    get:
+      tags: [Analytics]
+      summary: Get partner booking analytics (PARTNER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: period
+          schema: { type: string, enum: [week, month, quarter, year], default: month }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: type
+          schema: { type: string }
+      responses:
+        '200':
+          description: Partner booking analytics data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          type: object
+                          properties:
+                            year: { type: integer }
+                            month: { type: integer }
+                            day: { type: integer }
+                        bookings: { type: integer }
+                        revenue: { type: number }
+
+  /analytics/partner/inventory-warnings:
+    get:
+      tags: [Analytics]
+      summary: Get partner inventory warnings (PARTNER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: type
+          schema: { type: string, enum: [hotels, flights, packages] }
+        - in: query
+          name: threshold
+          schema: { type: integer, default: 5 }
+      responses:
+        '200':
+          description: Partner inventory warnings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      hotels: { type: array, items: { $ref: '#/components/schemas/Hotel' } }
+                      flights: { type: array, items: { $ref: '#/components/schemas/Flight' } }
+                      packages: { type: array, items: { $ref: '#/components/schemas/Package' } }
+
+  # Availability Management Endpoints
+  /availability/partner:
+    get:
+      tags: [Availability]
+      summary: Get partner's availability overview (PARTNER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: type
+          schema: { type: string, enum: [hotels, flights, packages] }
+      responses:
+        '200':
+          description: Partner's availability overview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      hotels:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string }
+                            name: { type: string }
+                            destination: { type: string }
+                            isActive: { type: boolean }
+                            roomTypes:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  name: { type: string }
+                                  available: { type: integer }
+                                  capacity: { type: integer }
+                      flights:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string }
+                            flightNumber: { type: string }
+                            airline: { type: string }
+                            departure: { type: object }
+                            arrival: { type: object }
+                            isActive: { type: boolean }
+                            availableSeats: { type: object }
+                      packages:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string }
+                            name: { type: string }
+                            destination: { type: string }
+                            isActive: { type: boolean }
+                            availableDates: { type: array }
+
+  /availability/hotels/{id}:
+    put:
+      tags: [Availability]
+      summary: Update hotel room availability (PARTNER, ADMIN, or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roomType: { type: string }
+                availability: { type: integer }
+      responses:
+        '200':
+          description: Hotel availability updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Hotel' }
+
+  /availability/flights/{id}:
+    put:
+      tags: [Availability]
+      summary: Update flight seat availability (PARTNER, ADMIN, or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                seatClass: { type: string }
+                availability: { type: integer }
+      responses:
+        '200':
+          description: Flight availability updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Flight' }
+
+  /availability/packages/{id}:
+    put:
+      tags: [Availability]
+      summary: Update package capacity (PARTNER, ADMIN, or SUPER_ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                available: { type: integer }
+      responses:
+        '200':
+          description: Package capacity updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Package' }
+
+  /availability/bulk:
+    put:
+      tags: [Availability]
+      summary: Bulk update availability (PARTNER)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                updates:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type: { type: string, enum: [hotel, flight, package] }
+                      id: { type: string }
+                      data: { type: object }
+      responses:
+        '200':
+          description: Bulk availability updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type: { type: string }
+                        id: { type: string }
+                        success: { type: boolean }
+                        error: { type: string }
+
+  /availability/alerts:
+    get:
+      tags: [Availability]
+      summary: Get availability alerts (PARTNER)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Availability alerts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      hotels: { type: object }
+                      flights: { type: object }
+                      packages: { type: object }
+    post:
+      tags: [Availability]
+      summary: Set availability alerts (PARTNER)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type: { type: string }
+                threshold: { type: integer }
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Availability alerts updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      type: { type: string }
+                      threshold: { type: integer }
+                      enabled: { type: boolean }
+
+  # Real-time Updates (Socket.io) Endpoints
+  /socket/connect:
+    get:
+      tags: [Real-time]
+      summary: WebSocket connection endpoint
+      description: |
+        Connect to Socket.io for real-time updates including:
+        - Booking notifications
+        - Availability alerts
+        - Chat messages
+        - Live updates for partners
+      responses:
+        '101':
+          description: Switching to WebSocket protocol
+          headers:
+            Upgrade:
+              schema: { type: string }
+            Connection:
+              schema: { type: string }
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+
+  /socket/events:
+    get:
+      tags: [Real-time]
+      summary: Available Socket.io events
+      description: |
+        List of real-time events available through Socket.io:
+        
+        **For Partners:**
+        - `booking:new` - New booking received
+        - `booking:updated` - Booking status changed
+        - `availability:alert` - Low inventory warning
+        - `chat:message` - New customer message
+        
+        **For Customers:**
+        - `booking:confirmed` - Booking confirmation
+        - `booking:cancelled` - Booking cancellation
+        - `chat:message` - New partner message
+        
+        **For Admins:**
+        - `system:alert` - System-wide alerts
+        - `user:registered` - New user registration
+
+  # Itinerary Builder Endpoints
+  /itineraries:
+    post:
+      tags: [Itineraries]
+      summary: Create new itinerary (Authenticated Users Only)
+      description: Only authenticated users can create itineraries. JWT token required.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description, destinationId, startDate, endDate]
+              properties:
+                title: 
+                  type: string
+                  description: Itinerary title
+                description: 
+                  type: string
+                  description: Itinerary description
+                destinationId: 
+                  type: string
+                  description: Destination ObjectId
+                startDate: 
+                  type: string
+                  description: Start date of the itinerary
+                endDate: 
+                  type: string
+                  description: End date of the itinerary
+                isPublic: 
+                  type: boolean
+                  default: false
+                  description: Whether itinerary is public
+                days:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Day'
+                  description: Initial days for the itinerary
+      responses:
+        '201':
+          description: Itinerary created successfully
+        '401':
+          description: Unauthorized - Authentication required
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: 
+                    type: string
+                    example: "Authentication required to create itinerary"
+        '400':
+          description: Bad Request - Invalid data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }
+
+  # Package Endpoints
+  /packages:
+    get:
+      tags: [Packages]
+      summary: Get all packages (Public)
+      description: Get all active packages with pagination and filters
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: destination
+          in: query
+          schema: { type: string }
+        - name: minDays
+          in: query
+          schema: { type: integer }
+        - name: maxDays
+          in: query
+          schema: { type: integer }
+        - name: minPrice
+          in: query
+          schema: { type: integer }
+        - name: maxPrice
+          in: query
+          schema: { type: integer }
+        - name: search
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Packages retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: 
+                    type: array
+                    items: { $ref: '#/components/schemas/Package' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+    post:
+      tags: [Packages]
+      summary: Create new package (PARTNER only)
+      description: Only partners can create packages
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, title, description, destination, duration, flights, hotels, activities, tourGuide, price, loyalty, availability, partner]
+              properties:
+                id:
+                  type: string
+                  description: Unique package identifier
+                title:
+                  type: string
+                  description: Package title
+                description:
+                  type: string
+                  description: Package description
+                destination:
+                  type: object
+                  required: [id, name, country, city, thumbnail]
+                  properties:
+                    id:
+                      type: string
+                      description: Destination ID (MongoDB ObjectId)
+                    name:
+                      type: string
+                      description: Destination name
+                    country:
+                      type: string
+                      description: Country name
+                    city:
+                      type: string
+                      description: City name
+                    thumbnail:
+                      type: string
+                      description: Destination thumbnail image URL
+                duration:
+                  type: object
+                  required: [days, nights]
+                  properties:
+                    days:
+                      type: integer
+                      description: Number of days
+                    nights:
+                      type: integer
+                      description: Number of nights
+                flights:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, flightNumber, airline, departure, arrival]
+                    properties:
+                      id:
+                        type: string
+                        description: Flight identifier
+                      flightNumber:
+                        type: string
+                        description: Flight number
+                      airline:
+                        type: string
+                        description: Airline name
+                      departure:
+                        type: object
+                        required: [airport, city, time]
+                        properties:
+                          airport:
+                            type: string
+                            description: Departure airport code
+                          city:
+                            type: string
+                            description: Departure city
+                          time:
+                            type: string
+                            format: date-time
+                            description: Departure time
+                      arrival:
+                        type: object
+                        required: [airport, city, time]
+                        properties:
+                          airport:
+                            type: string
+                            description: Arrival airport code
+                          city:
+                            type: string
+                            description: Arrival city
+                          time:
+                            type: string
+                            format: date-time
+                            description: Arrival time
+                hotels:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, name, address, rating, roomType, nights]
+                    properties:
+                      id:
+                        type: string
+                        description: Hotel identifier
+                      name:
+                        type: string
+                        description: Hotel name
+                      address:
+                        type: string
+                        description: Hotel address
+                      rating:
+                        type: number
+                        minimum: 1
+                        maximum: 5
+                        description: Hotel rating (1-5)
+                      roomType:
+                        type: string
+                        description: Room type
+                      nights:
+                        type: integer
+                        description: Number of nights at this hotel
+                      amenities:
+                        type: array
+                        items:
+                          type: string
+                        description: Hotel amenities
+                      images:
+                        type: array
+                        items:
+                          type: string
+                        description: Hotel image URLs
+                activities:
+                  type: array
+                  items:
+                    type: object
+                    required: [day, title, description]
+                    properties:
+                      day:
+                        type: integer
+                        description: Day number
+                      title:
+                        type: string
+                        description: Activity title
+                      description:
+                        type: string
+                        description: Activity description
+                tourGuide:
+                  type: object
+                  required: [id, name, language, phone, email, rating]
+                  properties:
+                    id:
+                      type: string
+                      description: Tour guide identifier
+                    name:
+                      type: string
+                      description: Tour guide name
+                    language:
+                      type: array
+                      items:
+                        type: string
+                      description: Languages spoken
+                    phone:
+                      type: string
+                      description: Contact phone number
+                    email:
+                      type: string
+                      format: email
+                      description: Contact email
+                    rating:
+                      type: number
+                      minimum: 0
+                      maximum: 5
+                      description: Tour guide rating (0-5)
+                price:
+                  type: object
+                  required: [perPerson, currency]
+                  properties:
+                    perPerson:
+                      type: object
+                      required: [economy, business, first]
+                      properties:
+                        economy:
+                          type: number
+                          description: Economy class price
+                        business:
+                          type: number
+                          description: Business class price
+                        first:
+                          type: number
+                          description: First class price
+                    currency:
+                      type: string
+                      default: USD
+                      description: Price currency
+                loyalty:
+                  type: object
+                  required: [pointsEarned, promoCodeApplicable, minPointsRequiredForPromo, availablePromoCodes]
+                  properties:
+                    pointsEarned:
+                      type: integer
+                      description: Points earned for this package
+                    promoCodeApplicable:
+                      type: boolean
+                      description: Whether promo codes are applicable
+                    minPointsRequiredForPromo:
+                      type: integer
+                      description: Minimum points required for promo
+                    availablePromoCodes:
+                      type: array
+                      items:
+                        type: object
+                        required: [code, discountPercentage, description]
+                        properties:
+                          code:
+                            type: string
+                            description: Promo code
+                          discountPercentage:
+                            type: number
+                            description: Discount percentage
+                          description:
+                            type: string
+                            description: Promo code description
+                availability:
+                  type: object
+                  required: [startDate, endDate, slotsAvailable]
+                  properties:
+                    startDate:
+                      type: string
+                      format: date-time
+                      description: Package start date
+                    endDate:
+                      type: string
+                      format: date-time
+                      description: Package end date
+                    slotsAvailable:
+                      type: integer
+                      description: Number of available slots
+                partner:
+                  type: object
+                  required: [id, name, email, phone, address, role]
+                  properties:
+                    id:
+                      type: string
+                      description: Partner identifier
+                    name:
+                      type: string
+                      description: Partner name
+                    email:
+                      type: string
+                      format: email
+                      description: Partner email
+                    phone:
+                      type: string
+                      description: Partner phone
+                    address:
+                      type: string
+                      description: Partner address
+                    role:
+                      type: string
+                      description: Partner role
+                isActive:
+                  type: boolean
+                  default: true
+                  description: Package active status
+      responses:
+        '201':
+          description: Package created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Package' }
+        '400':
+          description: Bad request - validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+
+  /packages/popular:
+    get:
+      tags: [Packages]
+      summary: Get popular packages (Public)
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 6 }
+      responses:
+        '200':
+          description: Popular packages retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: 
+                    type: array
+                    items: { $ref: '#/components/schemas/Package' }
+
+  /packages/search:
+    get:
+      tags: [Packages]
+      summary: Search packages (Public)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: 
+                    type: array
+                    items: { $ref: '#/components/schemas/Package' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /packages/destination/{destinationName}:
+    get:
+      tags: [Packages]
+      summary: Get packages by destination (Public)
+      parameters:
+        - name: destinationName
+          in: path
+          required: true
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Packages by destination
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: 
+                    type: array
+                    items: { $ref: '#/components/schemas/Package' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /packages/partner/my-packages:
+    get:
+      tags: [Packages]
+      summary: Get partner's packages (PARTNER only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Partner's packages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: 
+                    type: array
+                    items: { $ref: '#/components/schemas/Package' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /packages/admin/all:
+    get:
+      tags: [Packages]
+      summary: Get all packages for admin (ADMIN/SUPER_ADMIN only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: partnerId
+          in: query
+          schema: { type: string }
+        - name: isActive
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: All packages for admin
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: 
+                    type: array
+                    items: { $ref: '#/components/schemas/Package' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /packages/{id}:
+    get:
+      tags: [Packages]
+      summary: Get package by ID (Public)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Package details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Package' }
+    put:
+      tags: [Packages]
+      summary: Update package (PARTNER/ADMIN/SUPER_ADMIN)
+      description: Partners can update their own packages, Admins can update any package
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Package'
+      responses:
+        '200':
+          description: Package updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Package' }
+    delete:
+      tags: [Packages]
+      summary: Delete package (PARTNER/ADMIN/SUPER_ADMIN)
+      description: Partners can delete their own packages, Admins can delete any package
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Package deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+
+  /itineraries/my-itineraries:
+    get:
+      tags: [Itineraries]
+      summary: Get user's itineraries
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: isTemplate
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: User's itineraries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: 
+                    type: array
+                    items: { $ref: '#/components/schemas/Itinerary' }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      pages: { type: integer }
+
+  /itineraries/{id}:
+    get:
+      tags: [Itineraries]
+      summary: Get single itinerary
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Itinerary details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }
+    put:
+      tags: [Itineraries]
+      summary: Update itinerary
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                duration: 
+                  type: object
+                  properties:
+                    days: { type: number }
+                    nights: { type: number }
+                isPublic: { type: boolean }
+                tags: 
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Itinerary updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }
+    delete:
+      tags: [Itineraries]
+      summary: Delete itinerary
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Itinerary deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+
+  /itineraries/{id}/days:
+    post:
+      tags: [Itineraries]
+      summary: Add day to itinerary
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dayNumber, title, date]
+              properties:
+                dayNumber: 
+                  type: integer
+                  description: Day number
+                title: 
+                  type: string
+                  description: Day title
+                date: 
+                  type: string
+                  description: Date for this day
+      responses:
+        '200':
+          description: Day added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }
+
+  /itineraries/{id}/days/{dayNumber}/activities:
+    post:
+      tags: [Itineraries]
+      summary: Add activity to day
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: dayNumber
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, title, description, startTime, endTime, location]
+              properties:
+                type:
+                  type: string
+                  enum: [activity, transport, accommodation]
+                  description: Type of activity
+                title:
+                  type: string
+                  description: Activity title
+                description:
+                  type: string
+                  description: Activity description
+                startTime:
+                  type: string
+                  description: Start time (HH:MM format)
+                endTime:
+                  type: string
+                  description: End time (HH:MM format)
+                location:
+                  type: string
+                  description: Activity location
+                cost:
+                  type: number
+                  default: 0
+                  description: Activity cost
+                bookingReference:
+                  type: string
+                  default: ''
+                  description: Booking reference
+                notes:
+                  type: string
+                  default: ''
+                  description: Additional notes
+      responses:
+        '200':
+          description: Activity added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }
+
+  /itineraries/{id}/days/{dayNumber}/activities/{activityId}:
+    put:
+      tags: [Itineraries]
+      summary: Update activity
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: dayNumber
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Activity'
+      responses:
+        '200':
+          description: Activity updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }
+    delete:
+      tags: [Itineraries]
+      summary: Delete activity
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: dayNumber
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Activity deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }
+
+  /itineraries/{id}/days/{dayNumber}/activities/reorder:
+    put:
+      tags: [Itineraries]
+      summary: Reorder activities (drag & drop)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: dayNumber
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [activityIds]
+              properties:
+                activityIds: 
+                  type: array
+                  items: { type: string }
+                  description: Array of activity IDs in new order
+      responses:
+        '200':
+          description: Activities reordered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }
+
+  /itineraries/{id}/share:
+    post:
+      tags: [Itineraries]
+      summary: Share itinerary
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userIds]
+              properties:
+                userIds: 
+                  type: array
+                  items: { type: string }
+                  description: Array of user IDs to share with
+      responses:
+        '200':
+          description: Itinerary shared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }
+
+  /itineraries/{id}/qr-code:
+    post:
+      tags: [Itineraries]
+      summary: Generate QR code for itinerary
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: QR code generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      qrCode: { type: string }
+                      qrUrl: { type: string }
+
+  /itineraries/{id}/export/pdf:
+    post:
+      tags: [Itineraries]
+      summary: Export itinerary as PDF
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: PDF export initiated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      pdfUrl: { type: string }
+                      message: { type: string }
+
+  /itineraries/public/{shareId}:
+    get:
+      tags: [Itineraries]
+      summary: Get public itinerary by share ID
+      parameters:
+        - name: shareId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Public itinerary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Itinerary' }

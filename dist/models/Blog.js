@@ -1,0 +1,54 @@
+import mongoose, { Schema } from "mongoose";
+const blogSchema = new Schema({
+    title: { type: String, required: true, index: true },
+    slug: { type: String, required: true, unique: true, index: true },
+    content: { type: String, required: true },
+    excerpt: { type: String, required: true },
+    author: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    featuredImage: { type: String, required: true },
+    images: [{ type: String }],
+    category: { type: String, required: true, index: true },
+    tags: [{ type: String, index: true }],
+    status: {
+        type: String,
+        enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'],
+        default: 'DRAFT'
+    },
+    publishedAt: Date,
+    readTime: { type: Number, default: 5 },
+    views: { type: Number, default: 0 },
+    likes: { type: Number, default: 0 },
+    comments: [{
+            user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+            content: { type: String, required: true },
+            createdAt: { type: Date, default: Date.now }
+        }],
+    // SEO fields
+    seoTitle: { type: String },
+    seoDescription: { type: String },
+    seoKeywords: [{ type: String }],
+    canonicalUrl: String,
+    // Social sharing
+    socialImage: String,
+    socialDescription: String,
+    // Related content
+    relatedDestinations: [{ type: Schema.Types.ObjectId, ref: 'Destination' }],
+    relatedPackages: [{ type: Schema.Types.ObjectId, ref: 'Package' }],
+    // Meta fields
+    isFeatured: { type: Boolean, default: false },
+    allowComments: { type: Boolean, default: true }
+}, { timestamps: true });
+// Create compound index for search
+blogSchema.index({ title: 'text', content: 'text', excerpt: 'text' });
+// Pre-save middleware to generate slug if not provided
+blogSchema.pre('save', function (next) {
+    if (!this.slug) {
+        this.slug = this.title
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '');
+    }
+    next();
+});
+export const Blog = mongoose.model("Blog", blogSchema);
+//# sourceMappingURL=Blog.js.map
